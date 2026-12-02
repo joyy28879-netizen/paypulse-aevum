@@ -1,0 +1,26 @@
+{
+  "name": "paypulse-qday-aevum",
+  "version": "1.0.0",
+  "description": "PayPulse — tUSD8 Stablecoin Invoice & Buyer-Protected Milestone Escrow dApp for QDay Aevum Testnet (DoraHacks Aevum Builder Challenge #1)",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js public/app.js lib/config.mjs lib/abi.mjs lib/keccak.mjs",
+    "test": "node --test tests/smoke.test.mjs"
+  },
+  "keywords": [
+    "qday",
+    "aevum",
+    "tusd8",
+    "stablecoin",
+    "escrow",
+    "erc-8004",
+    "payments",
+    "dorahacks"
+  ],
+  "license": "MIT"
+}

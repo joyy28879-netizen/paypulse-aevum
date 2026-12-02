@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayPulse — QDay Aevum tUSD8 Stablecoin Checkout &amp; Milestone Escrow</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ppGrad)" />
+            <path d="M7 12.5H10L11.5 8.5L13.5 15.5L15 12.5H17.5" stroke="#06121A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            <defs>
+              <linearGradient id="ppGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#34D399" />
+                <stop offset="1" stop-color="#38BDF8" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">PayPulse <span class="badge badge-accent">tUSD8</span></div>
+          <div class="brand-sub">QDay Aevum Stablecoin Checkout &amp; Milestone Escrow</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="rpcStatusBtn" class="pill pill-muted" title="Click to ping Aevum Testnet RPC">
+          <span class="dot dot-warn" id="rpcDot"></span>
+          <span id="rpcStatusText">Checking Aevum RPC…</span>
+        </button>
+
+        <button id="walletBtn" class="btn btn-primary">Connect Wallet</button>
+        <button id="settingsBtn" class="btn btn-ghost" title="Configure RPC, Chain ID, tUSD8 & Contract Address">⚙ Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero KPI Strip -->
+    <section class="stats-grid" aria-label="Protocol metrics">
+      <div class="stat-card">
+        <span class="stat-label">Settled Volume</span>
+        <strong class="stat-value" id="statSettled">0 tUSD8</strong>
+        <span class="stat-hint" id="statPaidCount">0 paid invoices</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Locked in Escrow</span>
+        <strong class="stat-value accent-cyan" id="statEscrowed">0 tUSD8</strong>
+        <span class="stat-hint" id="statEscrowCount">0 active escrows</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Open Invoices</span>
+        <strong class="stat-value" id="statOpenCount">0</strong>
+        <span class="stat-hint" id="statTotalCount">0 total created</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Wallet tUSD8 Balance</span>
+        <strong class="stat-value accent-emerald" id="statWalletBalance">Not Connected</strong>
+        <span class="stat-hint" id="statWalletNetwork">Chain 44005 (QDay Aevum)</span>
+      </div>
+    </section>
+
+    <!-- Primary Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="merchant" role="tab" aria-selected="true">Merchant Console</button>
+      <button class="tab" data-tab="payer" role="tab" aria-selected="false">Payer Checkout</button>
+      <button class="tab" data-tab="ledger" role="tab" aria-selected="false">Ledger &amp; ABI Inspector</button>
+    </nav>
+
+    <!-- Toast Banner -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: MERCHANT CONSOLE -->
+    <section id="tab-merchant" class="tab-panel active">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>Create tUSD8 Invoice</h2>
+            <span class="pill pill-subtle">6 Decimals · EVM</span>
+          </div>
+
+          <form id="createInvoiceForm" class="form-stack">
+            <div class="form-row">
+              <label class="field">
+                <span>Amount (tUSD8)</span>
+                <input id="invAmount" type="text" inputmode="decimal" value="125.00" placeholder="e.g. 49.50" required />
+              </label>
+
+              <label class="field">
+                <span>Expiry Window</span>
+                <select id="invExpiryPreset">
+                  <option value="900">15 minutes</option>
+                  <option value="3600">1 hour</option>
+                  <option value="86400" selected>24 hours</option>
+                  <option value="604800">7 days</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Merchant Payout Address (0x…)</span>
+              <div class="input-with-btn">
+                <input id="invMerchant" type="text" placeholder="0x..." required />
+                <button type="button" id="useWalletMerchantBtn" class="btn btn-sm btn-ghost">Use Wallet</button>
+              </div>
+            </label>
+
+            <div class="field">
+              <span>Settlement Mode</span>
+              <div class="mode-selector">
+                <label class="mode-option">
+                  <input type="radio" name="settlementMode" value="instant" checked />
+                  <div class="mode-card">
+                    <strong>⚡ Instant Checkout</strong>
+                    <small>Single-tx <code>payInvoiceInstant</code> direct to merchant</small>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="settlementMode" value="escrow" />
+                  <div class="mode-card">
+                    <strong>🛡 Milestone Escrow</strong>
+                    <small>Buyer locks tUSD8, releases on delivery or refunds on expiry</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Invoice Memo / Milestone Deliverable</span>
+              <textarea id="invMemo" rows="2" placeholder="Describe the service, SKU, or milestone deliverable…">Q4 Integration Milestone #2 — API Settlement &amp; Receipt Webhook</textarea>
+            </label>
+
+            <label class="field">
+              <span>Optional ERC-8004 Agent ID <small class="muted">(Confirmation of Payee)</small></span>
+              <input id="invAgentId" type="text" inputmode="numeric" placeholder="0 (leave 0 or blank if unbound)" value="0" />
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg">Generate Invoice &amp; Payment Link</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Shareable Checkout &amp; On-Chain Preview</h2>
+            <span id="merchantPreviewId" class="mono muted">—</span>
+          </div>
+
+          <div id="merchantPreviewEmpty" class="empty-state">
+            Create an invoice or select one from the ledger to inspect its payment link, EIP-681 URI, and EVM calldata.
+          </div>
+
+          <div id="merchantPreviewBody" class="hidden">
+            <div class="fingerprint-row">
+              <div id="merchantFingerprintSvg" class="fingerprint-box" title="Deterministic payment fingerprint derived from memoHash"></div>
+              <div class="fingerprint-meta">
+                <div class="preview-amount" id="merchantPreviewAmount">0 tUSD8</div>
+                <div class="pill-row">
+                  <span id="merchantPreviewMode" class="badge">Instant</span>
+                  <span id="merchantPreviewStatus" class="badge">Open</span>
+                  <span id="merchantPreviewAgent" class="badge badge-purple hidden">ERC-8004 #0</span>
+                </div>
+                <p id="merchantPreviewMemo" class="muted small"></p>
+              </div>
+            </div>
+
+            <div class="copy-block">
+              <label>PayPulse Checkout Link</label>
+              <div class="copy-row">
+                <input id="merchantPaymentLink" type="text" readonly class="mono" />
+                <button type="button" class="btn btn-sm btn-ghost" data-copy="merchantPaymentLink">Copy</button>
+                <button type="button" id="openPayerViewBtn" class="btn btn-sm btn-primary">Open Payer View →</button>
+              </div>
+            </div>
+
+            <div class="copy-block">
+              <label>EIP-681 Wallet URI (tUSD8 on Chain 44005)</label>
+              <div class="copy-row">
+                <input id="merchantEip681" type="text" readonly class="mono" />
+                <button type="button" class="btn btn-sm btn-ghost" data-copy="merchantEip681">Copy</button>
+              </div>
+            </div>
+
+            <div class="copy-block">
+              <label>On-Chain <code>createInvoice</code> Calldata</label>
+              <div class="code-box mono" id="merchantCreateCalldata">—</div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" id="submitCreateOnchainBtn" class="btn btn-secondary">Register On-Chain via Wallet</button>
+              <button type="button" id="cancelInvoiceBtn" class="btn btn-danger-ghost">Cancel Invoice</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PAYER CHECKOUT -->
+    <section id="tab-payer" class="tab-panel">
+      <div class="payer-selector-bar card compact">
+        <label class="inline-label" for="payerInvoiceSelect">Active Checkout Invoice:</label>
+        <select id="payerInvoiceSelect" class="select-wide"></select>
+        <button id="refreshInvoiceBtn" class="btn btn-sm btn-ghost">↻ Refresh</button>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="muted small">PAYPULSE CHECKOUT</span>
+              <h2 id="payerInvoiceTitle">Select an Invoice</h2>
+            </div>
+            <span id="payerStatusBadge" class="badge">Open</span>
+          </div>
+
+          <div class="checkout-amount-box">
+            <div class="checkout-amount" id="payerAmount">0.00 tUSD8</div>
+            <div class="mono muted small" id="payerAmountRaw">0 raw units (6 decimals)</div>
+          </div>
+
+          <dl class="detail-list">
+            <div>
+              <dt>Settlement Mode</dt>
+              <dd id="payerMode">—</dd>
+            </div>
+            <div>
+              <dt>Merchant</dt>
+              <dd class="mono" id="payerMerchant">—</dd>
+            </div>
+            <div>
+              <dt>Payer</dt>
+              <dd class="mono" id="payerBuyer">Unassigned</dd>
+            </div>
+            <div>
+              <dt>Expiry</dt>
+              <dd id="payerExpiry">—</dd>
+            </div>
+            <div>
+              <dt>Memo</dt>
+              <dd id="payerMemo">—</dd>
+            </div>
+            <div>
+              <dt>memoHash (Keccak-256)</dt>
+              <dd class="mono break-all" id="payerMemoHash">—</dd>
+            </div>
+            <div>
+              <dt>ERC-8004 Confirmation of Payee</dt>
+              <dd id="payerAgentRow">
+                <span id="payerAgentStatus">Not bound</span>
+                <button type="button" id="verifyAgentBtn" class="btn btn-xs btn-ghost hidden">Verify on Aevum RPC</button>
+              </dd>
+            </div>
+          </dl>
+
+          <div class="divider"></div>
+
+          <!-- Path A: Live Aevum Wallet -->
+          <div class="exec-section">
+            <div class="exec-header">
+              <h3>1. Execute on QDay Aevum Testnet (Wallet)</h3>
+              <a id="faucetExplorerLink" href="https://explorer-test.qday.info/address/0xE5074CBbd046AFb491EB8692abD6cF7ECCC6dEE5" target="_blank" rel="noopener" class="small link">Need tQDAY / tUSD8? View Faucet ↗</a>
+            </div>
+            <p class="muted small">
+              Connect MetaMask to Chain ID <code>44005</code>. Instant invoices support direct <code>tUSD8.transfer</code> out-of-the-box or full <code>PayPulseEscrow</code> settlement once your contract address is set in Settings.
+            </p>
+            <div class="action-row wrap">
+              <button type="button" id="walletDirectPayBtn" class="btn btn-primary">Direct tUSD8 Transfer (Wallet)</button>
+              <button type="button" id="walletApproveBtn" class="btn btn-secondary">Step 1: Approve tUSD8</button>
+              <button type="button" id="walletEscrowActionBtn" class="btn btn-secondary">Step 2: Call Escrow Contract</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Path B: Local Sandbox Simulator -->
+          <div class="exec-section">
+            <div class="exec-header">
+              <h3>2. Instant Judge Sandbox Simulator</h3>
+              <span class="pill pill-emerald">Zero Gas · Full State Machine</span>
+            </div>
+            <p class="muted small">
+              Simulates the exact <code>PayPulseEscrow.sol</code> state invariants (instant payment, escrow lock, buyer release, and expiry refund) immediately without requiring testnet gas.
+            </p>
+            <div class="action-row wrap">
+              <button type="button" id="simPayBtn" class="btn btn-primary">⚡ Simulate Instant Pay</button>
+              <button type="button" id="simFundBtn" class="btn btn-primary">🔒 Simulate Fund Escrow</button>
+              <button type="button" id="simReleaseBtn" class="btn btn-emerald">✓ Simulate Buyer Release</button>
+              <button type="button" id="simRefundBtn" class="btn btn-warn">↺ Simulate Expiry &amp; Refund</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Settlement Timeline &amp; Receipt</h2>
+            <button type="button" id="downloadReceiptBtn" class="btn btn-sm btn-ghost">⬇ Download Receipt JSON</button>
+          </div>
+
+          <div id="payerTimeline" class="timeline"></div>
+
+          <div class="divider"></div>
+
+          <div class="card-header compact-header">
+            <h3>Active Transaction Calldata</h3>
+            <span class="muted small mono" id="payerCalldataLabel">tUSD8 / PayPulseEscrow</span>
+          </div>
+          <div class="code-box mono" id="payerActiveCalldata">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LEDGER & ABI INSPECTOR -->
+    <section id="tab-ledger" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Invoice Ledger</h2>
+          <div class="filter-bar">
+            <select id="ledgerFilter">
+              <option value="all">All Statuses</option>
+              <option value="Open">Open</option>
+              <option value="EscrowFunded">EscrowFunded</option>
+              <option value="Paid">Paid</option>
+              <option value="Refunded">Refunded</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <button id="refreshLedgerBtn" class="btn btn-sm btn-ghost">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Invoice ID</th>
+                <th>Mode</th>
+                <th>Amount</th>
+                <th>Merchant</th>
+                <th>Agent ID</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="two-col mt-16">
+        <div class="card">
+          <div class="card-header">
+            <h2>ABI Calldata Inspector</h2>
+            <span id="abiInvoiceLabel" class="mono muted small">—</span>
+          </div>
+          <div id="abiInspectorList" class="abi-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Smart Contract: <code>PayPulseEscrow.sol</code></h2>
+            <button type="button" id="copyContractBtn" class="btn btn-sm btn-ghost">Copy Solidity</button>
+          </div>
+          <pre id="contractSourceBox" class="code-box contract-pre mono">Loading contracts/PayPulseEscrow.sol…</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" id="settingsBackdrop"></div>
+    <div class="modal-card">
+      <div class="card-header">
+        <h2 id="settingsTitle">Aevum Network &amp; Contract Settings</h2>
+        <button type="button" id="closeSettingsBtn" class="btn btn-sm btn-ghost">✕</button>
+      </div>
+      <p class="muted small">
+        Pre-configured with verified <strong>QDay Aevum Testnet</strong> parameters. Override any value below to target a custom deployment or local Hardhat/Anvil node.
+      </p>
+      <form id="settingsForm" class="form-stack mt-12">
+        <div class="form-row">
+          <label class="field">
+            <span>Network Name</span>
+            <input id="cfgNetworkName" type="text" required />
+          </label>
+          <label class="field">
+            <span>Chain ID</span>
+            <input id="cfgChainId" type="number" min="1" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>EVM RPC URL</span>
+          <input id="cfgRpcUrl" type="url" required />
+        </label>
+        <label class="field">
+          <span>Block Explorer URL</span>
+          <input id="cfgExplorerUrl" type="url" required />
+        </label>
+        <label class="field">
+          <span>tUSD8 ERC-20 Token Address</span>
+          <input id="cfgTusd8" type="text" required class="mono" />
+        </label>
+        <label class="field">
+          <span>ERC-8004 Identity Registry Address</span>
+          <input id="cfgRegistry" type="text" required class="mono" />
+        </label>
+        <label class="field">
+          <span>Deployed PayPulseEscrow Contract Address (Optional)</span>
+          <input id="cfgEscrow" type="text" placeholder="0x... (deploy contracts/PayPulseEscrow.sol)" class="mono" />
+        </label>
+        <div class="action-row right">
+          <button type="button" id="resetSettingsBtn" class="btn btn-ghost">Reset Verified Defaults</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Ping RPC</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>PayPulse · Built for QDay Aevum Builder Challenge #1 (DoraHacks)</span>
+      <span class="mono small muted" id="footerContracts">tUSD8: 0x4565…3483 · Chain ID: 44005</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
